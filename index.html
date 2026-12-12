@@ -79,21 +79,10 @@ li .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;
   </details>
 
   <details id="ownerTools">
-    <summary>Log a different time, or change the color</summary>
+    <summary>Log a start from a different time</summary>
     <div class="row">
       <input type="datetime-local" id="dt" aria-label="Date and time of start">
       <button class="ghost" id="logDt">Log this start</button>
-    </div>
-    <div class="row">
-      <label for="color">Paint</label>
-      <select id="color">
-        <option value="silver">Brilliant Silver</option>
-        <option value="black">Super Black</option>
-        <option value="white">Pearl White</option>
-        <option value="red">Cayenne Red</option>
-        <option value="blue">Graphite Blue</option>
-        <option value="gray">Platinum Graphite</option>
-      </select>
     </div>
   </details>
 
@@ -105,7 +94,7 @@ li .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;
 
 <script>
 {
-const COLORS={silver:['#c9ced4','#9aa2ab'],black:['#2a2d31','#141518'],white:['#f3f2ee','#cfccc4'],red:['#a8261f','#6e1712'],blue:['#3c4f6b','#24324a'],gray:['#5f6469','#3c4044']};
+const COLORS={maroon:['#7a1f2b','#45101a'],silver:['#c9ced4','#9aa2ab'],black:['#2a2d31','#141518'],white:['#f3f2ee','#cfccc4'],red:['#a8261f','#6e1712'],blue:['#3c4f6b','#24324a'],gray:['#5f6469','#3c4044']};
 const DAY=864e5;
 let state={color:'silver',starts:[]};
 // Paste your Apps Script web app URL here (ends in /exec):
@@ -194,7 +183,7 @@ function render(){
   const last=list[0];
   const realD=last?(Date.now()-last)/DAY:60;
   const d=preview!==null?preview:realD;
-  $('scene').innerHTML=scene(d,state.color);
+  $('scene').innerHTML=scene(d,'maroon');
   const st=stageFor(d);
   $('stage').textContent=preview!==null?`Day ${Math.round(d)}: ${st[1]}`:(last?st[1]:'No starts logged yet');
   $('when').textContent=last?`Last started ${ago(Date.now()-last)} · ${fmt(last)}`:'Tap the button after you start the car.';
@@ -202,7 +191,6 @@ function render(){
   if(last){const due=7-realD;$('sDue').textContent=due>=1?Math.floor(due)+' d':due>0?'today':Math.floor(-due)+' d';$('sDueL').textContent=due>0?'until next start due':'overdue'}else{$('sDue').textContent='–'}
   $('sStreak').textContent=streak(list);
   $('sTotal').textContent=list.length;
-  $('color').value=state.color;
   $('hist').innerHTML=list.length?list.slice(0,50).map(x=>`<li><time>${fmt(x)}</time>${canWrite?`<button class="x" data-t="${x.toISOString()}" aria-label="Delete this entry">×</button>`:''}</li>`).join(''):'<li>No starts yet.</li>';
   $('go').hidden=!canWrite;$('go').disabled=!loaded||busy;
   $('ownerTools').hidden=!canWrite;
@@ -229,7 +217,6 @@ function toast(t){$('toast').textContent=t}
 
 $('go').addEventListener('click',()=>act({action:'log'},'Logged. The car thanks you.'));
 $('logDt').addEventListener('click',()=>{const v=$('dt').value;if(!v)return toast('Pick a date and time first.');const t=new Date(v);if(t>new Date())return toast('That time is in the future.');act({action:'log',t:t.toISOString()},'Logged '+fmt(t)+'.')});
-$('color').addEventListener('change',e=>act({action:'color',c:e.target.value},'Paint updated.'));
 $('hist').addEventListener('click',e=>{const t=e.target.closest('.x')?.dataset.t;if(!t)return;act({action:'delete',t},'Entry removed.')});
 $('prev').addEventListener('input',e=>{preview=+e.target.value;$('prevL').textContent=`Previewing ${preview} days`;render()});
 $('prevReset').addEventListener('click',()=>{preview=null;$('prev').value=0;$('prevL').textContent='Showing the real status';render()});

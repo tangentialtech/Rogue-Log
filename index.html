@@ -109,7 +109,7 @@ const COLORS={silver:['#c9ced4','#9aa2ab'],black:['#2a2d31','#141518'],white:['#
 const DAY=864e5;
 let state={color:'silver',starts:[]};
 // Paste your Apps Script web app URL here (ends in /exec):
-const API='PASTE_YOUR_APPS_SCRIPT_URL_HERE';
+const API='https://script.google.com/macros/s/AKfycbxQwVVekHFzGumUAq4-y5tRKWXJnzVZ7Lvt6jtlk-tIdgnt12GN4qcvU82MI2aksGZX/exec';
 const qs=new URLSearchParams(location.search);
 let KEY=qs.get('key');
 try{if(KEY)localStorage.setItem('rogueKey',KEY);else KEY=localStorage.getItem('rogueKey')}catch(e){}

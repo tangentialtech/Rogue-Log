@@ -221,7 +221,7 @@ async function act(params,msg){
   if(busy)return;
   busy=true;render();
   try{const j=await call(params);apply(j);toast(j.skipped?'Already logged in the last 30 minutes.':msg)}
-  catch(e){toast(e.message==='bad key'?'That key isn\u2019t right, so this page is view-only.':'Couldn\u2019t reach the log. Try again.');if(e.message==='bad key'){canWrite=false;try{localStorage.removeItem('rogueKey')}catch(_){}}}
+    catch(e){toast(e.message==='bad key'?'That key isn\u2019t right, so this page is view-only.':(e instanceof TypeError?'Couldn\u2019t reach the log. Try again.':'The log said: '+e.message));if(e.message==='bad key'){canWrite=false;try{localStorage.removeItem('rogueKey')}catch(_){}}}
   busy=false;render();
 }
 function apply(j){if(j&&Array.isArray(j.starts)){state={color:j.color||'silver',starts:j.starts};loaded=true}}

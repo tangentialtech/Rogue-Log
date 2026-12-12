@@ -221,6 +221,262 @@ async function act(params,msg){
   if(busy)return;
   busy=true;render();
   try{const j=await call(params);apply(j);toast(j.skipped?'Already logged in the last 30 minutes.':msg)}
+  catch(e){toast(e.message==='bad key'?'That key isn\u2019t right, so this page is view-only.':(e instanceof TypeError?'Couldn\u2019t reach the log. Try again.':'The log said: '+e.message));if(e.message==='bad key'){canWrite=false;try{localStorage.removeItem('rogueKey')}catch(_){}}}
+  busy=false;render();
+}
+function apply(j){if(j&&Array.isArray(j.starts)){state={color:j.color||'silver',starts:j.starts};loaded=true}}
+function toast(t){$('toast').textContent=t}
+
+$('go').addEventListener('click',()=>act({action:'log'},'Logged. The car thanks you.'));
+$('logDt').addEventListener('click',()=>{const v=$('dt').value;if(!v)return toast('Pick a date and time first.');const t=new Date(v);if(t>new Date())return toast('That time is in the future.');act({action:'log',t:t.toISOString()},'Logged '+fmt(t)+'.')});
+$('color').addEventListener('change',e=>act({action:'color',c:e.target.value},'Paint updated.'));
+$('hist').addEventListener('click',e=>{const t=e.target.closest('.x')?.dataset.t;if(!t)return;act({action:'delete',t},'Entry removed.')});
+$('prev').addEventListener('input',e=>{preview=+e.target.value;$('prevL').textContent=`Previewing ${preview} days`;render()});
+$('prevReset').addEventListener('click',()=>{preview=null;$('prev').value=0;$('prevL').textContent='Showing the real status';render()});
+setInterval(()=>{if(preview===null)render()},60000);
+
+render();
+async function load(){
+  try{apply(await call({}))}catch(e){if(!loaded){$('stage').textContent='Couldn\u2019t load the log';toast('Check your connection and refresh.')}}
+  render();
+}
+(async()=>{
+  if(API.startsWith('PASTE')){$('stage').textContent='Not set up yet';toast('Paste the Apps Script URL into index.html.');return}
+  if(qs.get('log')==='1'&&KEY){
+    history.replaceState(null,'',location.pathname+'?key='+encodeURIComponent(KEY));
+    await act({action:'log',auto:'1'},'Logged automatically.');
+    if(!loaded)await load();
+  }else await load();
+  setInterval(()=>{if(!busy&&!document.hidden)load()},5*60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+})();
+}
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rogue Start Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful guilt-trip, but a real tool — big clear status, one tap to log.
+   IDEA: a driveway scene; the car itself is the status gauge.
+   PICTURE: side view of a 2013 Nissan Rogue that gathers dust, leaves, flat tire, rust, weeds, a nest.
+   COLOUR and TYPE: sky blue that greys with neglect, Nissan-ish red accent; Archivo 800 + Archivo.
+   LAYOUT: title, scene, status + big button, then stats, preview slider, history. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#17191c,#eef0f2);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#e3e5e8,#2a2e33);--card:light-dark(#f5f6f7,#1a1d20);--red:#d8352a;--ok:#1f8a4c;--warn:#c7791a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 48px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;font-weight:800;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px}
+.scene{border-radius:18px;overflow:hidden;aspect-ratio:2/1;background:#9cc9ea;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.scene svg{display:block;width:100%;height:100%}
+.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin:20px 0}
+.stage{font-size:clamp(22px,3.6vw,30px);font-weight:800;line-height:1.1}
+.when{color:var(--mute)}
+.badge{display:inline-block;font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;margin-top:6px}
+button,select,input{font:inherit}
+.go{background:var(--red);color:#fff;border:0;border-radius:14px;padding:16px 26px;font-size:19px;font-weight:800;min-height:56px;cursor:pointer;box-shadow:0 4px 0 #8f1f18}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #8f1f18}
+.go:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #4aa3df;outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 22px}
+.stat{background:var(--card);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:24px;font-weight:800;line-height:1.2}
+.stat span{color:var(--mute);font-size:14px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.row input,.row select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);color:var(--ink);font-size:16px}
+.ghost{min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 14px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--red)}
+ul{list-style:none;padding:0;margin:8px 0 0}
+li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+li time{white-space:nowrap}
+li .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;cursor:pointer;font-size:18px}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.toast{min-height:22px;font-size:14px;color:var(--mute);margin-top:4px}
+@media(max-width:600px){.status{grid-template-columns:1fr}.go{width:100%}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.carg{transition:transform .6s ease}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Is the Rogue still alive?</h1>
+  <p class="sub">2013 Nissan Rogue · start it at least once a week</p>
+  <div class="scene" id="scene" role="img" aria-label="Drawing of the car"></div>
+  <div class="status">
+    <div>
+      <div class="stage" id="stage">Loading…</div>
+      <div class="when" id="when"></div>
+      <span class="badge" id="badge" hidden></span>
+    </div>
+    <button class="go" id="go" disabled>I started it</button>
+  </div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+  <div class="stats">
+    <div class="stat"><b id="sStreak">–</b><span>weeks in a row</span></div>
+    <div class="stat"><b id="sDue">–</b><span id="sDueL">next start due</span></div>
+    <div class="stat"><b id="sTotal">–</b><span>starts logged</span></div>
+  </div>
+
+  <details>
+    <summary>Preview the decay</summary>
+    <p class="note">Drag to see what the car looks like after a given number of days. This doesn't change the log.</p>
+    <input type="range" id="prev" min="0" max="60" value="0" aria-label="Days since last start">
+    <div class="row"><span id="prevL">Showing the real status</span><button class="ghost" id="prevReset">Back to real</button></div>
+  </details>
+
+  <details id="ownerTools">
+    <summary>Log a different time, or change the color</summary>
+    <div class="row">
+      <input type="datetime-local" id="dt" aria-label="Date and time of start">
+      <button class="ghost" id="logDt">Log this start</button>
+    </div>
+    <div class="row">
+      <label for="color">Paint</label>
+      <select id="color">
+        <option value="silver">Brilliant Silver</option>
+        <option value="black">Super Black</option>
+        <option value="white">Pearl White</option>
+        <option value="red">Cayenne Red</option>
+        <option value="blue">Graphite Blue</option>
+        <option value="gray">Platinum Graphite</option>
+      </select>
+    </div>
+  </details>
+
+  <details open>
+    <summary>History</summary>
+    <ul id="hist"></ul>
+  </details>
+</div>
+
+<script>
+{
+const COLORS={silver:['#c9ced4','#9aa2ab'],black:['#2a2d31','#141518'],white:['#f3f2ee','#cfccc4'],red:['#a8261f','#6e1712'],blue:['#3c4f6b','#24324a'],gray:['#5f6469','#3c4044']};
+const DAY=864e5;
+let state={color:'silver',starts:[]};
+// Paste your Apps Script web app URL here (ends in /exec):
+const API='https://script.google.com/macros/s/AKfycbxQwVVekHFzGumUAq4-y5tRKWXJnzVZ7Lvt6jtlk-tIdgnt12GN4qcvU82MI2aksGZX/exec';
+const qs=new URLSearchParams(location.search);
+let KEY=qs.get('key');
+try{if(KEY)localStorage.setItem('rogueKey',KEY);else KEY=localStorage.getItem('rogueKey')}catch(e){}
+let loaded=false, canWrite=!!KEY, preview=null, busy=false;
+const $=id=>document.getElementById(id);
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ramp=(d,a,b)=>clamp((d-a)/(b-a),0,1);
+function rnd(seed){let s=seed;return()=>((s=(s*9301+49297)%233280)/233280)}
+
+function scene(d,color){
+  const [paint,shade]=COLORS[color]||COLORS.silver;
+  const g=ramp(d,7,45);
+  const sky1=mix('#7fc0ef','#8d949b',g), sky2=mix('#d8eefb','#b9bdc1',g);
+  const grass=mix('#5aa84a','#7f8a4a',ramp(d,14,45));
+  const flat=ramp(d,14,20);
+  const tilt=flat*2.2;
+  const dust=ramp(d,7,24)*.55;
+  const rust=ramp(d,21,45);
+  const R=rnd(7);
+  let leaves='';const nl=Math.floor(ramp(d,9,30)*14);
+  for(let i=0;i<nl;i++){const top=i%2,x=top?300+R()*180:100+R()*120,y=top?96+R()*3:top?0:178-(x-100)*.1+R()*4;const c=['#c0611c','#d9a12b','#8a4a1a'][i%3];leaves+=`<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="7" ry="3.5" fill="${c}" transform="rotate(${(R()*80-40).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})"/>`}
+  let rustS='';if(rust>0){const R2=rnd(3);for(let i=0;i<9;i++){const x=110+R2()*440,y=190+R2()*36,r=(4+R2()*12)*rust;rustS+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="#8b3d14" opacity=".75"/><circle cx="${(x+2).toFixed(0)}" cy="${(y-1).toFixed(0)}" r="${(r*.55).toFixed(1)}" fill="#b5561c" opacity=".7"/>`}}
+  const wh=ramp(d,16,50)*55;let weeds='';
+  if(wh>0){const R3=rnd(11);for(let i=0;i<34;i++){const x=40+R3()*560,h=wh*(.4+R3()*.8),b=(R3()*16-8);weeds+=`<path d="M${x.toFixed(0)} 272 q${(b/2).toFixed(0)} ${(-h/2).toFixed(0)} ${b.toFixed(0)} ${(-h).toFixed(0)}" stroke="${i%3?'#3f7f2f':'#5c9a37'}" stroke-width="3" fill="none" stroke-linecap="round"/>`}}
+  const crack=d>=28?`<g stroke="#fff" stroke-width="1.4" opacity=".9" fill="none"><path d="M282 126 l14 8 l10 -6 l8 12"/><path d="M296 134 l-6 12"/><path d="M306 128 l12 -8"/></g>`:'';
+  const web=d>=12?`<g stroke="#fff" stroke-width=".8" opacity="${(.5+ramp(d,12,25)*.4).toFixed(2)}" fill="none"><path d="M228 146 l26 -14 M228 146 l30 4 M228 146 l14 18 M228 146 l-4 18"/><path d="M234 143 q6 4 9 9 q-3 6 -11 5 q-6 -4 -3 -14"/><path d="M240 139 q10 6 13 14 q-6 10 -18 9 q-9 -7 -5 -22"/></g>`:'';
+  const nest=d>=35?`<g><ellipse cx="400" cy="90" rx="30" ry="10" fill="#7a5530"/><path d="M372 88 l60 -4 M376 93 l52 2 M380 84 l44 6" stroke="#5a3b1f" stroke-width="2"/><ellipse cx="410" cy="74" rx="12" ry="9" fill="#3d3a36"/><circle cx="419" cy="70" r="6" fill="#3d3a36"/><path d="M424 70 l7 2 l-7 2z" fill="#e8a320"/><circle cx="420" cy="69" r="1.4" fill="#fff"/></g>`:'';
+  const rain=d>=42?Array.from({length:40},(_,i)=>{const R4=rnd(i+5);const x=R4()*640,y=R4()*260;return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l-4 12" stroke="#dfe6ec" stroke-width="1.5" opacity=".7"/>`}).join(''):'';
+  const cloud=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${mix('#ffffff','#7d848b',g)}"><ellipse cx="0" cy="0" rx="40" ry="18"/><ellipse cx="30" cy="-10" rx="30" ry="20"/><ellipse cx="62" cy="2" rx="34" ry="16"/></g>`;
+  const sun=g<.5?`<circle cx="560" cy="58" r="26" fill="#ffd84a" opacity="${(1-g*2).toFixed(2)}"/>`:'';
+  const tire=(cx,isFlat)=>{const ry=isFlat?40-flat*8:40,cy=234+(isFlat?flat*6:0),rx=isFlat?40+flat*6:40;return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#1b1c1e"/><circle cx="${cx}" cy="${cy}" r="${isFlat?24-flat*2:24}" fill="${mix('#b7bcc2','#7a6a5a',rust)}"/><circle cx="${cx}" cy="${cy}" r="7" fill="#55595e"/>${[0,72,144,216,288].map(a=>`<path d="M${cx} ${cy} l${(18*Math.cos(a*Math.PI/180)).toFixed(1)} ${(18*Math.sin(a*Math.PI/180)).toFixed(1)}" stroke="#55595e" stroke-width="4"/>`).join('')}`};
+  const body="M70 228 L66 200 Q66 180 92 174 L176 160 Q206 148 238 120 Q258 102 292 100 L470 100 Q504 102 528 130 L560 168 Q572 176 574 196 L574 226 Q574 234 564 234 L540 234 A52 52 0 0 0 436 234 L210 234 A52 52 0 0 0 106 234 L80 234 Q70 234 70 228 Z";
+  return `<svg viewBox="0 0 640 320" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient>
+  <linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(paint,'#ffffff',.18)}"/><stop offset=".55" stop-color="${paint}"/><stop offset="1" stop-color="${shade}"/></linearGradient>
+  <clipPath id="bc"><path d="${body}"/></clipPath></defs>
+  <rect width="640" height="320" fill="url(#sk)"/>${sun}${cloud(90,60,1)}${cloud(330,40,.8)}${g>.4?cloud(480,80,1.1):''}
+  <rect y="262" width="640" height="58" fill="${grass}"/><rect y="258" width="640" height="18" fill="${mix('#6c7074','#5a5a52',g)}"/>
+  <ellipse cx="320" cy="274" rx="270" ry="10" fill="#000" opacity=".22"/>
+  <g class="carg" transform="rotate(${tilt.toFixed(2)} 158 234)">
+   <rect x="300" y="91" width="180" height="7" rx="3" fill="#3a3d41"/>
+   <path d="${body}" fill="url(#bd)" stroke="${shade}" stroke-width="1.5"/>
+   <path d="M70 216 L110 216 A50 50 0 0 1 206 216 L438 216 A50 50 0 0 1 538 216 L574 216 L574 226 Q574 234 564 234 L540 234 A52 52 0 0 0 436 234 L210 234 A52 52 0 0 0 106 234 L80 234 Q70 234 70 228Z" fill="#2c2f33"/>
+   <path d="M248 148 L264 120 Q276 110 300 110 L364 110 L364 148 Z" fill="#26323d"/>
+   <path d="M376 110 L452 110 Q472 112 490 134 L500 148 L376 148 Z" fill="#26323d"/>
+   <path d="M254 140 L266 120 Q276 113 296 113 L300 113 L270 146Z" fill="#fff" opacity=".18"/>
+   ${crack}
+   <path d="M370 152 L370 214 M480 150 Q486 180 478 214 M250 156 Q246 190 254 214" stroke="${shade}" stroke-width="1.5" fill="none"/>
+   <rect x="320" y="164" width="22" height="5" rx="2" fill="${shade}"/><rect x="430" y="164" width="22" height="5" rx="2" fill="${shade}"/>
+   <path d="M232 150 L252 142 L256 156 L236 158Z" fill="${shade}"/>
+   <path d="M72 192 Q88 178 132 172 L124 188 Q96 192 72 196Z" fill="#e9eef2" stroke="#8a9096"/>
+   <path d="M546 140 L568 172 L562 180 L538 150Z" fill="#b51f1f"/>
+   <path d="M66 206 L104 204" stroke="#2c2f33" stroke-width="5" stroke-linecap="round"/>
+   <g clip-path="url(#bc)"><rect width="640" height="320" fill="#8a7458" opacity="${dust.toFixed(2)}"/>${rustS}</g>
+   ${web}${leaves}${nest}
+   ${tire(158,false)}${tire(488,true)}
+  </g>
+  ${weeds}${rain}
+  </svg>`;
+}
+function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+
+const STAGES=[[0,'Showroom fresh','#1f8a4c'],[4,'Doing fine','#1f8a4c'],[7,'Due today','#c7791a'],[8,'Getting dusty','#c7791a'],[14,'Tire is going soft','#d8352a'],[21,'Rust is setting in','#d8352a'],[28,'Battery is probably dead','#8f1f18'],[42,'It’s a planter now','#5a1410']];
+const stageFor=d=>STAGES.filter(s=>d>=s[0]).pop();
+const sorted=()=>[...state.starts].map(s=>new Date(s)).filter(x=>!isNaN(x)).sort((a,b)=>b-a);
+const fmt=dt=>dt.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function ago(ms){const d=ms/DAY;if(d<1/24)return 'just now';if(d<1)return Math.round(d*24)+' h ago';const n=Math.floor(d);return n+(n===1?' day ago':' days ago')}
+
+function streak(list){
+  if(!list.length)return 0;
+  const wk=t=>Math.floor((t-Date.UTC(2020,0,6))/(7*DAY));
+  const weeks=new Set(list.map(d=>wk(d.getTime())));
+  let w=wk(Date.now()),n=0;
+  if(!weeks.has(w))w--;
+  while(weeks.has(w)){n++;w--}
+  return n;
+}
+
+function render(){
+  const list=sorted();
+  const last=list[0];
+  const realD=last?(Date.now()-last)/DAY:60;
+  const d=preview!==null?preview:realD;
+  $('scene').innerHTML=scene(d,state.color);
+  const st=stageFor(d);
+  $('stage').textContent=preview!==null?`Day ${Math.round(d)}: ${st[1]}`:(last?st[1]:'No starts logged yet');
+  $('when').textContent=last?`Last started ${ago(Date.now()-last)} · ${fmt(last)}`:'Tap the button after you start the car.';
+  const b=$('badge');b.hidden=!last&&preview===null;b.textContent=st[1];b.style.background=st[2];
+  if(last){const due=7-realD;$('sDue').textContent=due>=1?Math.floor(due)+' d':due>0?'today':Math.floor(-due)+' d';$('sDueL').textContent=due>0?'until next start due':'overdue'}else{$('sDue').textContent='–'}
+  $('sStreak').textContent=streak(list);
+  $('sTotal').textContent=list.length;
+  $('color').value=state.color;
+  $('hist').innerHTML=list.length?list.slice(0,50).map(x=>`<li><time>${fmt(x)}</time>${canWrite?`<button class="x" data-t="${x.toISOString()}" aria-label="Delete this entry">×</button>`:''}</li>`).join(''):'<li>No starts yet.</li>';
+  $('go').hidden=!canWrite;$('go').disabled=!loaded||busy;
+  $('ownerTools').hidden=!canWrite;
+}
+
+async function call(params){
+  const u=new URL(API);
+  for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
+  if(KEY&&params.action)u.searchParams.set('key',KEY);
+  const r=await fetch(u.toString());
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'failed');
+  return j;
+}
+async function act(params,msg){
+  if(busy)return;
+  busy=true;render();
+  try{const j=await call(params);apply(j);toast(j.skipped?'Already logged in the last 30 minutes.':msg)}
     catch(e){toast(e.message==='bad key'?'That key isn\u2019t right, so this page is view-only.':(e instanceof TypeError?'Couldn\u2019t reach the log. Try again.':'The log said: '+e.message));if(e.message==='bad key'){canWrite=false;try{localStorage.removeItem('rogueKey')}catch(_){}}}
   busy=false;render();
 }

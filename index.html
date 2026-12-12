@@ -49,6 +49,9 @@ li .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;
 @media(max-width:600px){.status{grid-template-columns:1fr}.go{width:100%}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .carg{transition:transform .6s ease}
+.scene.wait svg{filter:grayscale(1);opacity:.55}
+.scene.wait{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.75}}
 </style>
 </head>
 <body>
@@ -102,7 +105,7 @@ const API='https://script.google.com/macros/s/AKfycbxQwVVekHFzGumUAq4-y5tRKWXJnz
 const qs=new URLSearchParams(location.search);
 const KEY=qs.get('key');
 try{localStorage.removeItem('rogueKey')}catch(e){}
-let loaded=false, canWrite=!!KEY, preview=null, busy=false;
+let loadErr=false, loaded=false, canWrite=!!KEY, preview=null, busy=false;
 const $=id=>document.getElementById(id);
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -183,11 +186,16 @@ function render(){
   const last=list[0];
   const realD=last?(Date.now()-last)/DAY:60;
   const d=preview!==null?preview:realD;
-  $('scene').innerHTML=scene(d,'maroon');
+  const waiting=!loaded&&preview===null;
+  $('scene').classList.toggle('wait',waiting);
+  $('scene').innerHTML=scene(waiting?0:d,'maroon');
   const st=stageFor(d);
+  if(waiting){$('stage').textContent=loadErr?'Couldn\u2019t load the log':'Loading\u2026';$('when').textContent=loadErr?'Check your connection and refresh.':'Checking when the car was last started.';$('badge').hidden=true}
+  else{
   $('stage').textContent=preview!==null?`Day ${Math.round(d)}: ${st[1]}`:(last?st[1]:'No starts logged yet');
   $('when').textContent=last?`Last started ${ago(Date.now()-last)} · ${fmt(last)}`:'Tap the button after you start the car.';
   const b=$('badge');b.hidden=!last&&preview===null;b.textContent=st[1];b.style.background=st[2];
+  }
   if(last){const due=7-realD;$('sDue').textContent=due>=1?Math.floor(due)+' d':due>0?'today':Math.floor(-due)+' d';$('sDueL').textContent=due>0?'until next start due':'overdue'}else{$('sDue').textContent='–'}
   $('sStreak').textContent=streak(list);
   $('sTotal').textContent=list.length;
@@ -212,7 +220,7 @@ async function act(params,msg){
   catch(e){toast(e.message==='bad key'?'That key isn\u2019t right, so this page is view-only.':(e instanceof TypeError?'Couldn\u2019t reach the log. Try again.':'The log said: '+e.message));if(e.message==='bad key')canWrite=false;}
   busy=false;render();
 }
-function apply(j){if(j&&Array.isArray(j.starts)){state={color:j.color||'silver',starts:j.starts};loaded=true}}
+function apply(j){if(j&&Array.isArray(j.starts)){loadErr=false;state={color:j.color||'silver',starts:j.starts};loaded=true}}
 function toast(t){$('toast').textContent=t}
 
 $('go').addEventListener('click',()=>act({action:'log'},'Logged. The car thanks you.'));
@@ -224,7 +232,7 @@ setInterval(()=>{if(preview===null)render()},60000);
 
 render();
 async function load(){
-  try{apply(await call({}))}catch(e){if(!loaded){$('stage').textContent='Couldn\u2019t load the log';toast('Check your connection and refresh.')}}
+  try{apply(await call({}))}catch(e){if(!loaded)loadErr=true}
   render();
 }
 (async()=>{
